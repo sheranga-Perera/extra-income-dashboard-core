@@ -26,6 +26,7 @@ CREATE TABLE ad_requests (
     media_content TEXT,
     media_notes TEXT,
     cta VARCHAR(255),
+    cta_url TEXT,
     views_per_day INTEGER,
     minutes_per_day INTEGER,
     start_date DATE,
