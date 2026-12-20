@@ -1,6 +1,9 @@
 package com.phx.ei.config.controller;
 
+import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.admin.service.CurrentAdminService;
+import com.phx.ei.audit.entity.AdminAction;
+import com.phx.ei.audit.service.AdminActionLogService;
 import com.phx.ei.config.dto.DashboardSettingRequest;
 import com.phx.ei.config.dto.DashboardSettingResponse;
 import com.phx.ei.config.entity.DashboardSetting;
@@ -22,6 +25,7 @@ public class DashboardConfigController {
 
     private final DashboardSettingRepository dashboardSettingRepository;
     private final CurrentAdminService currentAdminService;
+    private final AdminActionLogService adminActionLogService;
 
     @GetMapping
     public ResponseEntity<List<DashboardSettingResponse>> listSettings() {
@@ -36,7 +40,7 @@ public class DashboardConfigController {
             @PathVariable String key,
             @RequestBody DashboardSettingRequest request
     ) {
-        requireAdmin();
+        AdminUser admin = currentAdminService.getCurrentAdmin();
         String normalizedKey = normalizeKey(key);
         DashboardSetting setting = dashboardSettingRepository.findById(normalizedKey)
                 .orElseGet(() -> {
@@ -48,18 +52,20 @@ public class DashboardConfigController {
         setting.setSettingValue(request == null ? null : trimOrNull(request.getValue()));
         setting.setDescription(request == null ? null : trimOrNull(request.getDescription()));
         DashboardSetting saved = dashboardSettingRepository.save(setting);
+        adminActionLogService.record(admin, AdminAction.SETTING_SAVED, "SETTING", saved.getSettingKey(), null);
         log.info("Dashboard setting saved: key={}", saved.getSettingKey());
         return ResponseEntity.ok(toResponse(saved));
     }
 
     @DeleteMapping("/{key}")
     public ResponseEntity<Void> deleteSetting(@PathVariable String key) {
-        requireAdmin();
+        AdminUser admin = currentAdminService.getCurrentAdmin();
         String normalizedKey = normalizeKey(key);
         if (!dashboardSettingRepository.existsById(normalizedKey)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Setting not found");
         }
         dashboardSettingRepository.deleteById(normalizedKey);
+        adminActionLogService.record(admin, AdminAction.SETTING_DELETED, "SETTING", normalizedKey, null);
         log.info("Dashboard setting deleted: key={}", normalizedKey);
         return ResponseEntity.noContent().build();
     }

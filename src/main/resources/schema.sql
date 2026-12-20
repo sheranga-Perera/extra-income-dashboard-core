@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS admin_action_logs CASCADE;
 DROP TABLE IF EXISTS dashboard_settings CASCADE;
 DROP TABLE IF EXISTS ad_requests CASCADE;
 DROP TABLE IF EXISTS admin_users CASCADE;
@@ -49,3 +50,17 @@ CREATE TABLE dashboard_settings (
     deleted INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT dashboard_settings_deleted_check CHECK (deleted IN (0, 1))
 );
+
+-- No FK to admin_users: log rows must outlive deleted admins.
+CREATE TABLE admin_action_logs (
+    id UUID PRIMARY KEY,
+    admin_id UUID NOT NULL,
+    admin_username VARCHAR(255) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    target_type VARCHAR(50) NOT NULL,
+    target_id VARCHAR(255) NOT NULL,
+    note TEXT,
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX admin_action_logs_created_at_idx ON admin_action_logs (created_at);

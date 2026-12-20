@@ -240,3 +240,56 @@ databaseChangeLog:
               - column:
                   name: cta_url
                   type: TEXT
+
+  - changeSet:
+      id: dashboard-008-create-admin-action-logs
+      author: phx
+      preConditions:
+        onFail: MARK_RAN
+        not:
+          tableExists:
+            tableName: admin_action_logs
+      changes:
+        - createTable:
+            tableName: admin_action_logs
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: admin_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: admin_username
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: action
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_type
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_id
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: note
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+        - sql: CREATE INDEX admin_action_logs_created_at_idx ON admin_action_logs (created_at)

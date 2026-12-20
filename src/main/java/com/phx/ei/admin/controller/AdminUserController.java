@@ -5,6 +5,8 @@ import com.phx.ei.admin.dto.AdminUserResponse;
 import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.admin.repository.AdminUserRepository;
 import com.phx.ei.admin.service.CurrentAdminService;
+import com.phx.ei.audit.entity.AdminAction;
+import com.phx.ei.audit.service.AdminActionLogService;
 import com.phx.ei.common.security.Role;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +27,7 @@ public class AdminUserController {
 
     private final AdminUserRepository adminUserRepository;
     private final CurrentAdminService currentAdminService;
+    private final AdminActionLogService adminActionLogService;
     private final PasswordEncoder passwordEncoder;
 
     @GetMapping
@@ -37,7 +40,7 @@ public class AdminUserController {
 
     @PostMapping
     public ResponseEntity<AdminUserResponse> createAdmin(@RequestBody AdminUserCreateRequest request) {
-        requireAdmin();
+        AdminUser currentAdmin = requireAdmin();
         if (request == null || isBlank(request.getUsername()) || isBlank(request.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing admin user fields");
         }
@@ -54,6 +57,7 @@ public class AdminUserController {
                 Role.ADMIN
         );
         AdminUser saved = adminUserRepository.save(admin);
+        adminActionLogService.record(currentAdmin, AdminAction.ADMIN_CREATED, "ADMIN_USER", saved.getId(), saved.getUsername());
         log.info("Admin user created: adminId={}, username={}", saved.getId(), saved.getUsername());
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(saved));
     }
@@ -68,7 +72,9 @@ public class AdminUserController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Admin user not found");
         }
 
+        String deletedUsername = adminUserRepository.findById(id).map(AdminUser::getUsername).orElse(null);
         adminUserRepository.deleteById(id);
+        adminActionLogService.record(currentAdmin, AdminAction.ADMIN_DELETED, "ADMIN_USER", id, deletedUsername);
         log.info("Admin user deleted: adminId={}, deletedBy={}", id, currentAdmin.getId());
         return ResponseEntity.noContent().build();
     }
