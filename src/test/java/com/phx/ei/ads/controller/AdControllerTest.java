@@ -7,6 +7,8 @@ import com.phx.ei.ads.entity.AdStatus;
 import com.phx.ei.ads.repository.AdRequestRepository;
 import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.admin.service.CurrentAdminService;
+import com.phx.ei.audit.entity.AdminAction;
+import com.phx.ei.audit.service.AdminActionLogService;
 import com.phx.ei.common.security.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +24,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +36,9 @@ class AdControllerTest {
 
     @Mock
     private CurrentAdminService currentAdminService;
+
+    @Mock
+    private AdminActionLogService adminActionLogService;
 
     @InjectMocks
     private AdController adController;
@@ -106,6 +113,48 @@ class AdControllerTest {
 
         assertEquals(AdStatus.APPROVED, response.getBody().getStatus());
         verify(adRequestRepository, never()).save(any());
+        verifyNoInteractions(adminActionLogService);
+    }
+
+    private AdRequest pendingAd() {
+        AdRequest adRequest = new AdRequest();
+        adRequest.setId(UUID.randomUUID());
+        adRequest.setCompanyName("Acme");
+        adRequest.setContactPerson("Alex");
+        adRequest.setContactEmail("alex@acme.com");
+        adRequest.setAdTitle("Title");
+        adRequest.setAdDescription("Desc");
+        adRequest.setAdType("Video");
+        adRequest.setStatus(AdStatus.PENDING);
+        return adRequest;
+    }
+
+    @Test
+    void approveRequest_Pending_ApprovesAndWritesAuditLog() {
+        AdminUser admin = new AdminUser(UUID.randomUUID(), "admin", "pw", Role.ADMIN);
+        when(currentAdminService.getCurrentAdmin()).thenReturn(admin);
+        AdRequest adRequest = pendingAd();
+        when(adRequestRepository.findById(adRequest.getId())).thenReturn(Optional.of(adRequest));
+        when(adRequestRepository.save(adRequest)).thenReturn(adRequest);
+
+        adController.approveRequest(adRequest.getId(), null);
+
+        assertEquals(AdStatus.APPROVED, adRequest.getStatus());
+        verify(adminActionLogService).record(admin, AdminAction.AD_APPROVED, "AD_REQUEST", adRequest.getId(), "Title");
+    }
+
+    @Test
+    void rejectRequest_WritesAuditLog() {
+        AdminUser admin = new AdminUser(UUID.randomUUID(), "admin", "pw", Role.ADMIN);
+        when(currentAdminService.getCurrentAdmin()).thenReturn(admin);
+        AdRequest adRequest = pendingAd();
+        when(adRequestRepository.findById(adRequest.getId())).thenReturn(Optional.of(adRequest));
+        when(adRequestRepository.save(adRequest)).thenReturn(adRequest);
+
+        adController.rejectRequest(adRequest.getId());
+
+        assertEquals(AdStatus.REJECTED, adRequest.getStatus());
+        verify(adminActionLogService).record(admin, AdminAction.AD_REJECTED, "AD_REQUEST", adRequest.getId(), "Title");
     }
 
     @Test
@@ -131,5 +180,6 @@ class AdControllerTest {
         assertNotNull(response.getBody());
         assertEquals(AdStatus.DISCONTINUED, response.getBody().getStatus());
         verify(adRequestRepository).save(adRequest);
+        verify(adminActionLogService).record(any(AdminUser.class), eq(AdminAction.AD_DISCONTINUED), eq("AD_REQUEST"), eq(adRequest.getId()), eq("Title"));
     }
 }

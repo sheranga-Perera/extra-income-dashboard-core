@@ -8,7 +8,10 @@ import com.phx.ei.ads.dto.AdSummaryResponse;
 import com.phx.ei.ads.entity.AdRequest;
 import com.phx.ei.ads.entity.AdStatus;
 import com.phx.ei.ads.repository.AdRequestRepository;
+import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.admin.service.CurrentAdminService;
+import com.phx.ei.audit.entity.AdminAction;
+import com.phx.ei.audit.service.AdminActionLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -30,6 +33,7 @@ public class AdController {
 
     private final AdRequestRepository adRequestRepository;
     private final CurrentAdminService currentAdminService;
+    private final AdminActionLogService adminActionLogService;
 
     @PostMapping("/requests")
     public ResponseEntity<AdRequestResponse> createRequest(@RequestBody AdRequestCreate request) {
@@ -75,7 +79,7 @@ public class AdController {
             @PathVariable UUID id,
             @RequestBody(required = false) AdApprovalRequest request
     ) {
-        requireAdmin();
+        AdminUser admin = currentAdminService.getCurrentAdmin();
         AdRequest adRequest = adRequestRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ad request not found"));
 
@@ -101,13 +105,14 @@ public class AdController {
         adRequest.setRejectedAt(null);
 
         AdRequest saved = adRequestRepository.save(adRequest);
-        log.info("Ad request approved: requestId={}, adminUserId={}", saved.getId(), currentAdminService.getCurrentAdmin().getId());
+        adminActionLogService.record(admin, AdminAction.AD_APPROVED, "AD_REQUEST", saved.getId(), saved.getAdTitle());
+        log.info("Ad request approved: requestId={}, adminUserId={}", saved.getId(), admin.getId());
         return ResponseEntity.ok(toResponse(saved));
     }
 
     @PatchMapping("/requests/{id}/reject")
     public ResponseEntity<AdRequestResponse> rejectRequest(@PathVariable UUID id) {
-        requireAdmin();
+        AdminUser admin = currentAdminService.getCurrentAdmin();
         AdRequest adRequest = adRequestRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ad request not found"));
 
@@ -116,13 +121,14 @@ public class AdController {
         adRequest.setApprovedAt(null);
 
         AdRequest saved = adRequestRepository.save(adRequest);
-        log.info("Ad request rejected: requestId={}, adminUserId={}", saved.getId(), currentAdminService.getCurrentAdmin().getId());
+        adminActionLogService.record(admin, AdminAction.AD_REJECTED, "AD_REQUEST", saved.getId(), saved.getAdTitle());
+        log.info("Ad request rejected: requestId={}, adminUserId={}", saved.getId(), admin.getId());
         return ResponseEntity.ok(toResponse(saved));
     }
 
     @PatchMapping("/requests/{id}/discontinue")
     public ResponseEntity<AdRequestResponse> discontinueRequest(@PathVariable UUID id) {
-        requireAdmin();
+        AdminUser admin = currentAdminService.getCurrentAdmin();
         AdRequest adRequest = adRequestRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ad request not found"));
 
@@ -132,7 +138,8 @@ public class AdController {
 
         adRequest.setStatus(AdStatus.DISCONTINUED);
         AdRequest saved = adRequestRepository.save(adRequest);
-        log.info("Ad request discontinued: requestId={}, adminUserId={}", saved.getId(), currentAdminService.getCurrentAdmin().getId());
+        adminActionLogService.record(admin, AdminAction.AD_DISCONTINUED, "AD_REQUEST", saved.getId(), saved.getAdTitle());
+        log.info("Ad request discontinued: requestId={}, adminUserId={}", saved.getId(), admin.getId());
         return ResponseEntity.ok(toResponse(saved));
     }
 
