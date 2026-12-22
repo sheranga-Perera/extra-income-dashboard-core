@@ -11,12 +11,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.phx.ei.common.dto.PageResponse;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -45,11 +50,13 @@ class AdminActionLogServiceTest {
     }
 
     @Test
-    void latest_ClampsLimit() {
-        when(repository.findAllByOrderByCreatedAtDesc(any())).thenReturn(List.of());
-        service.latest(100_000);
-        verify(repository).findAllByOrderByCreatedAtDesc(PageRequest.of(0, AdminActionLogService.MAX_LIMIT));
-        service.latest(0);
-        verify(repository).findAllByOrderByCreatedAtDesc(PageRequest.of(0, 1));
+    void page_ClampsAndSortsNewestFirst() {
+        when(repository.findAll(any(Pageable.class))).thenAnswer(call -> new PageImpl<>(List.of(), call.getArgument(0), 0));
+        Sort newest = Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"));
+
+        service.page(-2, 100_000);
+        verify(repository).findAll(PageRequest.of(0, PageResponse.MAX_SIZE, newest));
+        service.page(3, 0);
+        verify(repository).findAll(PageRequest.of(3, 1, newest));
     }
 }

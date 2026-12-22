@@ -1,5 +1,6 @@
 package com.phx.ei.moderation.controller;
 
+import com.phx.ei.common.dto.PageResponse;
 import com.phx.ei.admin.service.CurrentAdminService;
 import com.phx.ei.audit.dto.AdminActionLogResponse;
 import com.phx.ei.audit.service.AdminActionLogService;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -29,12 +29,13 @@ public class ModerationController {
     private final CurrentAdminService currentAdminService;
 
     @GetMapping("/reports")
-    public ResponseEntity<List<ModerationReportResponse>> listReports(
+    public ResponseEntity<PageResponse<ModerationReportResponse>> listReports(
             @RequestParam(value = "status", required = false) String status,
-            @RequestParam(value = "limit", defaultValue = "200") int limit
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "" + PageResponse.DEFAULT_SIZE) int size
     ) {
         currentAdminService.getCurrentAdmin();
-        return ResponseEntity.ok(moderationService.listReports(status, limit));
+        return ResponseEntity.ok(moderationService.listReports(status, page, size));
     }
 
     @PatchMapping("/reports/{id}/resolve")
@@ -57,10 +58,11 @@ public class ModerationController {
     }
 
     @GetMapping("/logs")
-    public ResponseEntity<List<AdminActionLogResponse>> listLogs(
-            @RequestParam(value = "limit", defaultValue = "200") int limit
+    public ResponseEntity<PageResponse<AdminActionLogResponse>> listLogs(
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "" + PageResponse.DEFAULT_SIZE) int size
     ) {
         currentAdminService.getCurrentAdmin();
-        return ResponseEntity.ok(adminActionLogService.latest(limit));
+        return ResponseEntity.ok(adminActionLogService.page(page, size));
     }
 }

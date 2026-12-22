@@ -67,14 +67,27 @@ public class ModerationRepository {
     private final NamedParameterJdbcTemplate jdbc;
 
     /** status null = all statuses. Built conditionally: `:p IS NULL` with a null param fails on PostgreSQL (see QA Q1). */
-    public List<ModerationReportResponse> findReports(String status, int limit) {
-        MapSqlParameterSource params = new MapSqlParameterSource("limit", limit);
-        String sql = SELECT_REPORTS;
-        if (status != null) {
-            sql += " AND r.status = :status";
-            params.addValue("status", status);
+    public List<ModerationReportResponse> findReports(String status, int offset, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource("limit", limit).addValue("offset", offset);
+        // id breaks created_at ties so pages never overlap.
+        return jdbc.query(SELECT_REPORTS + statusFilter(status, params) + " ORDER BY r.created_at DESC, r.id LIMIT :limit OFFSET :offset",
+                params, ROW_MAPPER);
+    }
+
+    public long countReports(String status) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        Long count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM reports r JOIN users u ON u.id = r.reporter_user_id WHERE r.deleted = 0"
+                        + statusFilter(status, params), params, Long.class);
+        return count == null ? 0 : count;
+    }
+
+    private static String statusFilter(String status, MapSqlParameterSource params) {
+        if (status == null) {
+            return "";
         }
-        return jdbc.query(sql + " ORDER BY r.created_at DESC LIMIT :limit", params, ROW_MAPPER);
+        params.addValue("status", status);
+        return " AND r.status = :status";
     }
 
     public Optional<ModerationReportResponse> findReport(UUID id) {
