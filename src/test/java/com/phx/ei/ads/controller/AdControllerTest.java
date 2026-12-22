@@ -9,7 +9,12 @@ import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.admin.service.CurrentAdminService;
 import com.phx.ei.audit.entity.AdminAction;
 import com.phx.ei.audit.service.AdminActionLogService;
+import com.phx.ei.common.dto.PageResponse;
 import com.phx.ei.common.security.Role;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -83,13 +88,29 @@ class AdControllerTest {
     void listRequests_WithStatus_UsesStatusQuery() {
         when(currentAdminService.getCurrentAdmin())
                 .thenReturn(new AdminUser(UUID.randomUUID(), "admin", "pw", Role.ADMIN));
-        when(adRequestRepository.findByStatusOrderByCreatedAtDesc(AdStatus.PENDING)).thenReturn(List.of());
+        when(adRequestRepository.findByStatus(eq(AdStatus.PENDING), any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(), call.getArgument(1), 0));
 
-        ResponseEntity<List<AdRequestResponse>> response = adController.listRequests(AdStatus.PENDING);
+        ResponseEntity<PageResponse<AdRequestResponse>> response = adController.listRequests(AdStatus.PENDING, 0, 20);
 
         assertNotNull(response.getBody());
-        verify(adRequestRepository).findByStatusOrderByCreatedAtDesc(AdStatus.PENDING);
-        verify(adRequestRepository, never()).findAll();
+        verify(adRequestRepository).findByStatus(eq(AdStatus.PENDING), any(Pageable.class));
+        verify(adRequestRepository, never()).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void listRequests_AllStatuses_PagedNewestFirst() {
+        when(currentAdminService.getCurrentAdmin())
+                .thenReturn(new AdminUser(UUID.randomUUID(), "admin", "pw", Role.ADMIN));
+        when(adRequestRepository.findAll(any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(), call.getArgument(0), 45));
+
+        var body = adController.listRequests(null, 1, 20).getBody();
+
+        verify(adRequestRepository).findAll(PageRequest.of(1, 20,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"))));
+        assertEquals(45, body.totalElements());
+        assertEquals(3, body.totalPages());
     }
 
     @Test

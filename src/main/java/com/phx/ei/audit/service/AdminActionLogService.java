@@ -6,17 +6,15 @@ import com.phx.ei.audit.entity.AdminAction;
 import com.phx.ei.audit.entity.AdminActionLog;
 import com.phx.ei.audit.repository.AdminActionLogRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
+import com.phx.ei.common.dto.PageResponse;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AdminActionLogService {
-
-    static final int MAX_LIMIT = 500;
 
     private final AdminActionLogRepository repository;
 
@@ -32,12 +30,10 @@ public class AdminActionLogService {
         repository.save(log);
     }
 
-    // shortcut: newest-first list with a size cap; real paging comes with plan item 5.
-    public List<AdminActionLogResponse> latest(int limit) {
-        int size = Math.max(1, Math.min(limit, MAX_LIMIT));
-        return repository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, size)).stream()
-                .map(log -> new AdminActionLogResponse(log.getId(), log.getAdminId(), log.getAdminUsername(),
-                        log.getAction(), log.getTargetType(), log.getTargetId(), log.getNote(), log.getCreatedAt()))
-                .toList();
+    public PageResponse<AdminActionLogResponse> page(int page, int size) {
+        return PageResponse.of(
+                repository.findAll(PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")))),
+                log -> new AdminActionLogResponse(log.getId(), log.getAdminId(), log.getAdminUsername(),
+                        log.getAction(), log.getTargetType(), log.getTargetId(), log.getNote(), log.getCreatedAt()));
     }
 }

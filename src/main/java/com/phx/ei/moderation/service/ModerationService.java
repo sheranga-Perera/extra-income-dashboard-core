@@ -5,7 +5,11 @@ import com.phx.ei.audit.entity.AdminAction;
 import com.phx.ei.audit.service.AdminActionLogService;
 import com.phx.ei.moderation.dto.ModerationReportResponse;
 import com.phx.ei.moderation.repository.ModerationRepository;
+import com.phx.ei.common.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,18 +27,21 @@ import java.util.UUID;
 public class ModerationService {
 
     static final int MAX_NOTE_LENGTH = 1000;
-    static final int MAX_LIMIT = 500;
     private static final Set<String> STATUSES = Set.of("OPEN", "RESOLVED", "DISMISSED");
 
     private final ModerationRepository moderationRepository;
     private final AdminActionLogService adminActionLogService;
 
-    public List<ModerationReportResponse> listReports(String status, int limit) {
+    public PageResponse<ModerationReportResponse> listReports(String status, int page, int size) {
         String normalized = status == null || status.isBlank() ? null : status.trim().toUpperCase();
         if (normalized != null && !STATUSES.contains(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be OPEN, RESOLVED or DISMISSED");
         }
-        return moderationRepository.findReports(normalized, Math.max(1, Math.min(limit, MAX_LIMIT)));
+        Pageable pageable = PageResponse.pageable(page, size, Sort.unsorted());
+        long total = moderationRepository.countReports(normalized);
+        List<ModerationReportResponse> content = moderationRepository.findReports(
+                normalized, (int) pageable.getOffset(), pageable.getPageSize());
+        return PageResponse.of(new PageImpl<>(content, pageable, total), report -> report);
     }
 
     /** Report status, job hiding and audit rows commit together or not at all. */

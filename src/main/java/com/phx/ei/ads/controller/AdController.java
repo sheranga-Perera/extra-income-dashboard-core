@@ -1,5 +1,9 @@
 package com.phx.ei.ads.controller;
 
+import com.phx.ei.common.dto.PageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import com.phx.ei.ads.dto.ActiveAdResponse;
 import com.phx.ei.ads.dto.AdApprovalRequest;
 import com.phx.ei.ads.dto.AdRequestCreate;
@@ -66,12 +70,17 @@ public class AdController {
     }
 
     @GetMapping("/requests")
-    public ResponseEntity<List<AdRequestResponse>> listRequests(@RequestParam(value = "status", required = false) AdStatus status) {
+    public ResponseEntity<PageResponse<AdRequestResponse>> listRequests(
+            @RequestParam(value = "status", required = false) AdStatus status,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "" + PageResponse.DEFAULT_SIZE) int size
+    ) {
         requireAdmin();
-        List<AdRequest> requests = status == null
-                ? adRequestRepository.findAll()
-                : adRequestRepository.findByStatusOrderByCreatedAtDesc(status);
-        return ResponseEntity.ok(requests.stream().map(this::toResponse).toList());
+        Pageable pageable = PageResponse.pageable(page, size, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
+        Page<AdRequest> requests = status == null
+                ? adRequestRepository.findAll(pageable)
+                : adRequestRepository.findByStatus(status, pageable);
+        return ResponseEntity.ok(PageResponse.of(requests, this::toResponse));
     }
 
     @PatchMapping("/requests/{id}/approve")

@@ -3,6 +3,7 @@ package com.phx.ei.moderation.service;
 import com.phx.ei.admin.entity.AdminUser;
 import com.phx.ei.audit.entity.AdminAction;
 import com.phx.ei.audit.service.AdminActionLogService;
+import com.phx.ei.common.dto.PageResponse;
 import com.phx.ei.common.security.Role;
 import com.phx.ei.moderation.dto.ModerationReportResponse;
 import com.phx.ei.moderation.repository.ModerationRepository;
@@ -58,20 +59,27 @@ class ModerationServiceTest {
 
     @Test
     void listReports_InvalidStatus_BadRequest() {
-        assertEquals(HttpStatus.BAD_REQUEST, statusOf(() -> service.listReports("bogus", 10)));
+        assertEquals(HttpStatus.BAD_REQUEST, statusOf(() -> service.listReports("bogus", 0, 20)));
     }
 
     @Test
-    void listReports_NormalizesStatusAndCapsLimit() {
-        when(moderationRepository.findReports("OPEN", ModerationService.MAX_LIMIT)).thenReturn(List.of());
-        service.listReports(" open ", 10_000);
-        verify(moderationRepository).findReports("OPEN", ModerationService.MAX_LIMIT);
+    void listReports_NormalizesStatusAndClampsPage() {
+        when(moderationRepository.countReports("OPEN")).thenReturn(250L);
+        when(moderationRepository.findReports("OPEN", 200, PageResponse.MAX_SIZE)).thenReturn(List.of());
+
+        var page = service.listReports(" open ", 2, 10_000);
+
+        verify(moderationRepository).findReports("OPEN", 200, PageResponse.MAX_SIZE);
+        assertEquals(250, page.totalElements());
+        assertEquals(3, page.totalPages());
+        assertEquals(2, page.page());
     }
 
     @Test
     void listReports_BlankStatusMeansAll() {
-        service.listReports("", 0);
-        verify(moderationRepository).findReports(null, 1);
+        service.listReports("", -1, 0);
+        verify(moderationRepository).countReports(null);
+        verify(moderationRepository).findReports(null, 0, 1);
     }
 
     @Test
