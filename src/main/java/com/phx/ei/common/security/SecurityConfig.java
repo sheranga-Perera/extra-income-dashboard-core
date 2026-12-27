@@ -38,6 +38,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/ads/requests").permitAll()
                         .requestMatchers("/ads/active").permitAll()
+                        // Spring forwards errors here; without this, every 400/404/409 reached the client as 401.
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
