@@ -110,6 +110,19 @@ public class ModerationRepository {
         return updated == 1;
     }
 
+    /** In-app notification to the reporter in core's notifications table (core NotificationType.REPORT_OUTCOME). */
+    public void notifyReporter(UUID userId, String outcome, String note, LocalDateTime now) {
+        jdbc.update("""
+                INSERT INTO notifications (id, user_id, type, title, body, link, created_at)
+                VALUES (:id, :userId, 'REPORT_OUTCOME', :outcome, :note, '/profile', :now)
+                """, new MapSqlParameterSource()
+                .addValue("id", UUID.randomUUID())
+                .addValue("userId", userId)
+                .addValue("outcome", outcome)
+                .addValue("note", note)
+                .addValue("now", Timestamp.valueOf(now)));
+    }
+
     /** Returns false if the job no longer exists. */
     public boolean hideJob(UUID jobId, LocalDateTime now) {
         int updated = jdbc.update(

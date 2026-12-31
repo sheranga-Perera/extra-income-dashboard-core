@@ -44,7 +44,7 @@ public class ModerationService {
         return PageResponse.of(new PageImpl<>(content, pageable, total), report -> report);
     }
 
-    /** Report status, job hiding and audit rows commit together or not at all. */
+    /** Report status, job hiding, audit and notification rows commit together or not at all. */
     @Transactional
     public ModerationReportResponse resolve(UUID reportId, String note, boolean hideJob, AdminUser admin) {
         String cleanNote = requireNote(note);
@@ -62,6 +62,7 @@ public class ModerationService {
             }
             adminActionLogService.record(admin, AdminAction.JOB_HIDDEN, "JOB", report.targetId(), cleanNote);
         }
+        moderationRepository.notifyReporter(report.reporterUserId(), "RESOLVED", cleanNote, now);
         log.info("Report resolved: reportId={}, hideJob={}, adminId={}", reportId, hideJob, admin.getId());
         return reload(reportId);
     }
@@ -69,8 +70,10 @@ public class ModerationService {
     @Transactional
     public ModerationReportResponse dismiss(UUID reportId, String note, AdminUser admin) {
         String cleanNote = requireNote(note);
-        findOpenReport(reportId);
-        close(reportId, "DISMISSED", cleanNote, admin, LocalDateTime.now());
+        ModerationReportResponse report = findOpenReport(reportId);
+        LocalDateTime now = LocalDateTime.now();
+        close(reportId, "DISMISSED", cleanNote, admin, now);
+        moderationRepository.notifyReporter(report.reporterUserId(), "DISMISSED", cleanNote, now);
         adminActionLogService.record(admin, AdminAction.REPORT_DISMISSED, "REPORT", reportId, cleanNote);
         log.info("Report dismissed: reportId={}, adminId={}", reportId, admin.getId());
         return reload(reportId);
