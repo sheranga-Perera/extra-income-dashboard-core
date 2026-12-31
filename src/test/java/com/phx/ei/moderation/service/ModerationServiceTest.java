@@ -38,16 +38,18 @@ class ModerationServiceTest {
     private AdminUser admin;
     private UUID reportId;
     private UUID jobId;
+    private UUID reporterId;
 
     @BeforeEach
     void setUp() {
         admin = new AdminUser(UUID.randomUUID(), "admin", "pw", Role.ADMIN);
         reportId = UUID.randomUUID();
         jobId = UUID.randomUUID();
+        reporterId = UUID.randomUUID();
     }
 
     private ModerationReportResponse report(String targetType, String status) {
-        return new ModerationReportResponse(reportId, UUID.randomUUID(), "seeker@example.com", "Kasun",
+        return new ModerationReportResponse(reportId, reporterId, "seeker@example.com", "Kasun",
                 targetType, jobId, "Barista", "OPEN", "FAKE_JOB", "asks for a deposit", status,
                 null, null, LocalDateTime.now(), null);
     }
@@ -125,6 +127,7 @@ class ModerationServiceTest {
         verify(adminActionLogService).record(admin, AdminAction.REPORT_RESOLVED, "REPORT", reportId, "checked");
         verify(moderationRepository, never()).hideJob(any(), any());
         verifyNoMoreInteractions(adminActionLogService);
+        verify(moderationRepository).notifyReporter(eq(reporterId), eq("RESOLVED"), eq("checked"), any());
     }
 
     @Test
@@ -157,6 +160,7 @@ class ModerationServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, statusOf(() -> service.resolve(reportId, "checked", false, admin)));
         verifyNoInteractions(adminActionLogService);
+        verify(moderationRepository, never()).notifyReporter(any(), any(), any(), any());
     }
 
     @Test
@@ -169,5 +173,6 @@ class ModerationServiceTest {
 
         verify(adminActionLogService).record(admin, AdminAction.REPORT_DISMISSED, "REPORT", reportId, "not a violation");
         verify(moderationRepository, never()).hideJob(any(), any());
+        verify(moderationRepository).notifyReporter(eq(reporterId), eq("DISMISSED"), eq("not a violation"), any());
     }
 }
